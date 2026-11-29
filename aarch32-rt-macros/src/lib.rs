@@ -12,66 +12,47 @@ use proc_macro::{TokenStream, TokenTree};
 use proc_macro2::Span;
 use quote::quote;
 use syn::{
-    parse, parse_macro_input, spanned::Spanned, AttrStyle, Attribute, Ident, ItemFn, ReturnType,
-    Type, Visibility,
+    parse, parse_macro_input, spanned::Spanned, AttrStyle, Attribute, ItemFn, ReturnType, Type,
 };
 
-/// Creates an `unsafe` program entry point (i.e. a `kmain` function).
-///
-/// It's `unsafe` because you are not supposed to call it - it should only be
-/// called from the start-up code once initialisation is complete.
+/// Attaches your main function to the start-up code in `aarch32-rt`.
 ///
 /// When placed on a function like:
 ///
 /// ```rust ignore
 /// #[entry]
-/// fn foo() -> ! {
-///     panic!("On no")
+/// pub extern "C" fn foo() -> ! {
+///     todo!()
 /// }
 /// ```
 ///
 /// You get something like:
 ///
 /// ```rust
-/// #[doc(hidden)]
+/// const _: () = const { let _: extern "C" fn() -> ! = foo; };
 /// #[export_name = "kmain"]
-/// pub unsafe extern "C" fn __aarch32_rt_kmain() -> ! {
-///     foo()
-/// }
-///
-/// fn foo() -> ! {
-///     panic!("On no")
+/// pub extern "C" fn foo() -> ! {
+///     todo!()
 /// }
 /// ```
 ///
 /// The symbol `kmain` is what the assembly code in aarch32-rt start-up code
-/// will jump to, and the `extern "C"` makes it sound to call from assembly.
+/// will jump to, so we apply an `export_name` to your function.
+///
+/// In addition, your function must be `extern "C"` so it is sound to call from
+/// assembly, and we do a 'const' variable assignment to verify that.
 #[proc_macro_attribute]
 pub fn entry(args: TokenStream, input: TokenStream) -> TokenStream {
     let f = parse_macro_input!(input as ItemFn);
 
-    // check the function signature.
-    //
-    // it should be `fn foo() -> !` or `unsafe fn foo() -> !`
-    let valid_signature = f.sig.constness.is_none()
-        && f.vis == Visibility::Inherited
-        && f.sig.abi.is_none()
-        && f.sig.inputs.is_empty()
-        && f.sig.generics.params.is_empty()
-        && f.sig.generics.where_clause.is_none()
-        && f.sig.variadic.is_none()
-        && match f.sig.output {
-            ReturnType::Default => false,
-            ReturnType::Type(_, ref ty) => matches!(**ty, Type::Never(_)),
-        };
+    let expected_main_signature = if f.sig.unsafety.is_none() {
+        quote!(extern "C" fn() -> !)
+    } else {
+        quote!(unsafe extern "C" fn() -> !)
+    };
 
-    if !valid_signature {
-        return parse::Error::new(
-            f.span(),
-            "`#[entry]` function must have signature `[unsafe] fn() -> !`",
-        )
-        .to_compile_error()
-        .into();
+    if let Err(error) = check_attr_whitelist(&f.attrs, VectorKind::Entry) {
+        return error;
     }
 
     if !args.is_empty() {
@@ -80,31 +61,12 @@ pub fn entry(args: TokenStream, input: TokenStream) -> TokenStream {
             .into();
     }
 
-    // This is the name that other Rust code needs to use to call this function -
-    // we make it long an complicated because no-one is supposed to call this function.
-    // The `__aarch32_rt` prefix re-inforces this.
-    //
-    // However, this is not the symbol that the linker sees - we override that to be
-    // `kmain` because that's what the start-up assembly code is looking for. As you
-    // cannot call that symbol without using `extern "C" { }`, it should be sufficiently
-    // well hidden.
-    let tramp_ident = Ident::new("__aarch32_rt_kmain", Span::call_site());
-    let block = f.block;
-
-    if let Err(error) = check_attr_whitelist(&f.attrs, VectorKind::Entry) {
-        return error;
-    }
-
-    let (ref cfgs, ref attrs) = extract_cfgs(f.attrs.clone());
+    let ident = f.sig.ident.clone();
 
     quote!(
-        #(#cfgs)*
-        #(#attrs)*
-        #[doc(hidden)]
+        const _: () = const { let _: #expected_main_signature = #ident; };
         #[export_name = "kmain"]
-        pub unsafe extern "C" fn #tramp_ident() -> ! {
-            #block
-        }
+        #f
     )
     .into()
 }
@@ -133,77 +95,79 @@ impl std::fmt::Display for Exception {
     }
 }
 
-/// Creates an `unsafe` exception handler.
-///
-/// It's `unsafe` because you are not supposed to call it - it should only be
-/// called from assembly routines registered in the interrupt vector table.
+/// Attaches an exception handling function to the assembly language trampolines
+/// in `aarch32-rt`.
 ///
 /// When placed on a function like:
 ///
 /// ```rust ignore
 /// #[exception(Undefined)]
-/// fn foo(addr: usize) -> ! {
-///     panic!("On no")
+/// extern "C" fn foo(addr: usize) -> ! {
+///     todo!()
 /// }
 /// ```
 ///
 /// You get something like:
 ///
 /// ```rust
-/// #[doc(hidden)]
+/// const _: () = const { let _: extern "C" fn(usize) -> ! = foo; };
 /// #[export_name = "_undefined_handler"]
-/// pub unsafe extern "C" fn __aarch32_rt_undefined_handler(addr: usize) -> ! {
-///     foo(addr)
-/// }
-///
-/// fn foo(addr: usize) -> ! {
-///     panic!("On no")
+/// extern "C" fn foo(addr: usize) -> ! {
+///     todo!()
 /// }
 /// ```
 ///
 /// The supported arguments are:
 ///
-/// * Undefined (creates `_undefined_handler`)
-/// * SupervisorCall (creates `_svc_handler`)
-/// * HypervisorCall (creates `_hvc_handler`)
-/// * PrefetchAbort (creates `_prefetch_abort_handler`)
-/// * DataAbort (creates `_data_abort_handler`)
-/// * Irq (creates `_irq_handler`) - although people should prefer `#[irq]`.
+/// | Exception Type | Function Signature                                                    | Exported Symbol Name      |
+/// |----------------|-----------------------------------------------------------------------|---------------------------|
+/// | SupervisorCall | `extern "C" fn(u32, &Frame) -> u32`                                   | `_svc_handler`            |
+/// | HypervisorCall | `extern "C" fn(u32, &Frame) -> u32`                                   | `_hvc_handler`            |
+/// | Undefined      | `extern "C" fn(usize) -> !` or `unsafe extern "C" fn(usize) -> usize` | `_undefined_handler`      |
+/// | PrefetchAbort  | `extern "C" fn(usize) -> !` or `unsafe extern "C" fn(usize) -> usize` | `_prefetch_abort_handler` |
+/// | DataAbort      | `extern "C" fn(usize) -> !` or `unsafe extern "C" fn(usize) -> usize` | `_data_abort_handler`     |
+/// | Irq            | `extern "C" fn()`                                                     | `_irq_handler`            |
+///
+/// Note that most people should prefer `#[irq]` over `#[exception(Irq)]`
+/// because interrupts are not usually considered to to be a form of exception.
+///
+/// We do a 'const' variable assignment to verify that the function signature is
+/// correct.
 #[proc_macro_attribute]
 pub fn exception(args: TokenStream, input: TokenStream) -> TokenStream {
     handle_vector(args, input, VectorKind::Exception)
 }
 
-/// Creates an `unsafe` interrupt handler.
-///
-/// It's `unsafe` because you are not supposed to call it - it should only be
-/// called from assembly routines registered in the interrupt vector table.
+/// Attaches an IRQ handling function to the assembly language trampolines
+/// in `aarch32-rt`.
 ///
 /// When placed on a function like:
 ///
 /// ```rust ignore
 /// #[irq]
-/// fn foo(addr: usize) -> ! {
-///     panic!("On no")
+/// extern "C" fn foo() {
+///     todo!()
 /// }
 /// ```
 ///
 /// You get something like:
 ///
 /// ```rust
-/// #[doc(hidden)]
+/// const _: () = const { let _: extern "C" fn() = foo; };
 /// #[export_name = "_irq_handler"]
-/// pub unsafe extern "C" fn __aarch32_rt_irq_handler(addr: usize) -> ! {
-///     foo(addr)
-/// }
-///
-/// fn foo(addr: usize) -> ! {
-///     panic!("On no")
+/// extern "C" fn foo() {
+///     todo!()
 /// }
 /// ```
 ///
-/// This is preferred over `#[exception(Irq)` because most people
-/// probably won't consider interrupts to be a form of exception.
+/// The symbol `_irq_handler` is what the assembly code in aarch32-rt start-up code
+/// will jump to, so we apply an `export_name` to your function.
+///
+/// In addition, your function must be `extern "C"` so it is sound to call from
+/// assembly, and we do a 'const' variable assignment to verify that.
+///
+/// Note that most people should prefer `#[irq]` over `#[exception(Irq)]`
+/// because interrupts are not usually considered to to be a form of exception.
 #[proc_macro_attribute]
 pub fn irq(args: TokenStream, input: TokenStream) -> TokenStream {
     handle_vector(args, input, VectorKind::Interrupt)
@@ -228,12 +192,14 @@ fn handle_vector(args: TokenStream, input: TokenStream, kind: VectorKind) -> Tok
         return error;
     }
 
+    // we special case some exception handlers based on whether they return, or diverge
     let returns_never = match f.sig.output {
         ReturnType::Type(_, ref ty) => matches!(**ty, Type::Never(_)),
         _ => false,
     };
 
-    let exception = match kind {
+    let ident = f.sig.ident.clone();
+    let (exception, expected_handler_signature) = match kind {
         VectorKind::Entry => {
             panic!("Don't handle #[entry] with `handle_vector`!");
         }
@@ -257,41 +223,44 @@ fn handle_vector(args: TokenStream, input: TokenStream, kind: VectorKind) -> Tok
             }
             match exception_name.to_string().as_str() {
                 "Undefined" => {
-                    if !returns_never && f.sig.unsafety.is_none() {
-                        return parse::Error::new(
-                            exception_name.span().into(),
-                            "Undefined handlers that don't return ! must be unsafe",
+                    if returns_never {
+                        (Exception::Undefined, quote!(extern "C" fn(usize) -> !))
+                    } else {
+                        (
+                            Exception::Undefined,
+                            quote!(unsafe extern "C" fn(usize) -> usize),
                         )
-                        .to_compile_error()
-                        .into();
                     }
-                    Exception::Undefined
                 }
-                "SupervisorCall" => Exception::SupervisorCall,
-                "HypervisorCall" => Exception::HypervisorCall,
+                "SupervisorCall" => (
+                    Exception::SupervisorCall,
+                    quote!(extern "C" fn(u32, &::aarch32_rt::Frame) -> u32),
+                ),
+                "HypervisorCall" => (
+                    Exception::HypervisorCall,
+                    quote!(extern "C" fn(u32, &::aarch32_rt::Frame) -> u32),
+                ),
                 "PrefetchAbort" => {
-                    if !returns_never && f.sig.unsafety.is_none() {
-                        return parse::Error::new(
-                            exception_name.span().into(),
-                            "PrefetchAbort handlers that don't return ! must be unsafe",
+                    if returns_never {
+                        (Exception::PrefetchAbort, quote!(extern "C" fn(usize) -> !))
+                    } else {
+                        (
+                            Exception::PrefetchAbort,
+                            quote!(unsafe extern "C" fn(usize) -> usize),
                         )
-                        .to_compile_error()
-                        .into();
                     }
-                    Exception::PrefetchAbort
                 }
                 "DataAbort" => {
-                    if !returns_never && f.sig.unsafety.is_none() {
-                        return parse::Error::new(
-                            exception_name.span().into(),
-                            "DataAbort handlers that don't return ! must be unsafe",
+                    if returns_never {
+                        (Exception::DataAbort, quote!(extern "C" fn(usize) -> !))
+                    } else {
+                        (
+                            Exception::DataAbort,
+                            quote!(unsafe extern "C" fn(usize) -> usize),
                         )
-                        .to_compile_error()
-                        .into();
                     }
-                    Exception::DataAbort
                 }
-                "Irq" => Exception::Irq,
+                "Irq" => (Exception::Irq, quote!(extern "C" fn())),
                 _ => {
                     return parse::Error::new(
                         exception_name.span().into(),
@@ -302,137 +271,59 @@ fn handle_vector(args: TokenStream, input: TokenStream, kind: VectorKind) -> Tok
                 }
             }
         }
-        VectorKind::Interrupt => Exception::Irq,
+        VectorKind::Interrupt => (Exception::Irq, quote!(extern "C" fn())),
     };
-
-    let func_name = f.sig.ident.clone();
-    let block = f.block.clone();
-    let (ref cfgs, ref attrs) = extract_cfgs(f.attrs.clone());
 
     let handler = match exception {
         // extern "C" fn _undefined_handler(addr: usize) -> !;
         // unsafe extern "C" fn _undefined_handler(addr: usize) -> usize;
         Exception::Undefined => {
-            let tramp_ident = Ident::new("__aarch32_rt_undefined_handler", Span::call_site());
-            if returns_never {
-                quote!(
-                    #(#cfgs)*
-                    #(#attrs)*
-                    #[doc(hidden)]
-                    #[export_name = "_undefined_handler"]
-                    pub unsafe extern "C" fn #tramp_ident(addr: usize) -> ! {
-                        #block
-                    }
-
-                )
-            } else {
-                quote!(
-                    #(#cfgs)*
-                    #(#attrs)*
-                    #[doc(hidden)]
-                    #[export_name = "_undefined_handler"]
-                    pub unsafe extern "C" fn #tramp_ident(addr: usize) -> usize {
-                        #block
-                    }
-
-                )
-            }
+            quote!(
+                const _: () = const { let _: #expected_handler_signature = #ident; };
+                #[export_name = "_undefined_handler"]
+                #f
+            )
         }
         // extern "C" fn _prefetch_abort_handler(addr: usize) -> !;
         // unsafe extern "C" fn _prefetch_abort_handler(addr: usize) -> usize;
         Exception::PrefetchAbort => {
-            let tramp_ident = Ident::new("__aarch32_rt_prefetch_abort_handler", Span::call_site());
-            if returns_never {
-                quote!(
-                    #(#cfgs)*
-                    #(#attrs)*
-                    #[doc(hidden)]
-                    #[export_name = "_prefetch_abort_handler"]
-                    pub unsafe extern "C" fn #tramp_ident(addr: usize) -> ! {
-                        #block
-                    }
-                )
-            } else {
-                quote!(
-                    #(#cfgs)*
-                    #(#attrs)*
-                    #[doc(hidden)]
-                    #[export_name = "_prefetch_abort_handler"]
-                    pub unsafe extern "C" fn #tramp_ident(addr: usize) -> usize {
-                        #block
-                    }
-
-                )
-            }
+            quote!(
+                const _: () = const { let _: #expected_handler_signature = #ident; };
+                #[export_name = "_prefetch_abort_handler"]
+                #f
+            )
         }
         // extern "C" fn _data_abort_handler(addr: usize) -> !;
         // unsafe extern "C" fn _data_abort_handler(addr: usize) -> usize;
         Exception::DataAbort => {
-            let tramp_ident = Ident::new("__aarch32_rt_data_abort_handler", Span::call_site());
-            if returns_never {
-                quote!(
-                    #(#cfgs)*
-                    #(#attrs)*
-                    #[doc(hidden)]
-                    #[export_name = "_data_abort_handler"]
-                    pub unsafe extern "C" fn #tramp_ident(addr: usize) -> ! {
-                        #block
-                    }
-
-                )
-            } else {
-                quote!(
-                    #(#cfgs)*
-                    #(#attrs)*
-                    #[doc(hidden)]
-                    #[export_name = "_data_abort_handler"]
-                    pub unsafe extern "C" fn #tramp_ident(addr: usize) -> usize {
-                        #block
-                    }
-                )
-            }
+            quote!(
+                const _: () = const { let _: #expected_handler_signature = #ident; };
+                #[export_name = "_data_abort_handler"]
+                #f
+            )
         }
         // extern "C" fn _svc_handler(arg: u32, args: &Frame) -> u32
         Exception::SupervisorCall => {
-            let tramp_ident = Ident::new("__aarch32_rt_svc_handler", Span::call_site());
             quote!(
-                #(#cfgs)*
-                #(#attrs)*
-                #[doc(hidden)]
+                const _: () = const { let _: #expected_handler_signature = #ident; };
                 #[export_name = "_svc_handler"]
-                pub unsafe extern "C" fn #tramp_ident(arg: u32, frame: &aarch32_rt::Frame) -> u32 {
-                    #f
-
-                    #func_name(arg, frame)
-                }
+                #f
             )
         }
         // extern "C" fn _hvc_handler(arg: u32, args: &Frame) -> u32;
         Exception::HypervisorCall => {
-            let tramp_ident = Ident::new("__aarch32_rt_hvc_handler", Span::call_site());
             quote!(
-                #(#cfgs)*
-                #(#attrs)*
-                #[doc(hidden)]
+                const _: () = const { let _: #expected_handler_signature = #ident; };
                 #[export_name = "_hvc_handler"]
-                pub unsafe extern "C" fn #tramp_ident(hsr: u32, frame: &aarch32_rt::Frame) -> u32 {
-                    #f
-
-                    #func_name(hsr, frame)
-                }
+                #f
             )
         }
         // extern "C" fn _irq_handler(addr: usize);
         Exception::Irq => {
-            let tramp_ident = Ident::new("__aarch32_rt_irq_handler", Span::call_site());
             quote!(
-                #(#cfgs)*
-                #(#attrs)*
-                #[doc(hidden)]
+                const _: () = const { let _: #expected_handler_signature = #ident; };
                 #[export_name = "_irq_handler"]
-                pub unsafe extern "C" fn #tramp_ident() {
-                    #block
-                }
+                #f
             )
         }
     };
@@ -441,24 +332,6 @@ fn handle_vector(args: TokenStream, input: TokenStream, kind: VectorKind) -> Tok
         #handler
     )
     .into()
-}
-
-/// Given a list of attributes, split them into `cfg` and non-`cfg`.
-///
-/// Returns `(cfgs, non_cfgs)`.
-fn extract_cfgs(attrs: Vec<Attribute>) -> (Vec<Attribute>, Vec<Attribute>) {
-    let mut cfgs = vec![];
-    let mut not_cfgs = vec![];
-
-    for attr in attrs {
-        if eq(&attr, "cfg") {
-            cfgs.push(attr);
-        } else {
-            not_cfgs.push(attr);
-        }
-    }
-
-    (cfgs, not_cfgs)
 }
 
 /// Check whether any disallowed attributes have been applied to our entry/exception function.
@@ -498,8 +371,11 @@ fn check_attr_whitelist(attrs: &[Attribute], caller: VectorKind) -> Result<(), T
             }
         }
 
+        #[rustfmt::skip]
         let err_str = match caller {
-            VectorKind::Entry => "this attribute is not allowed on an aarch32-rt entry point",
+            VectorKind::Entry => {
+                "this attribute is not allowed on an aarch32-rt entry point"
+            }
             VectorKind::Exception => {
                 "this attribute is not allowed on an exception handler controlled by aarch32-rt"
             }

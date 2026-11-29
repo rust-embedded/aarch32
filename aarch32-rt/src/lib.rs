@@ -125,18 +125,15 @@
 //! }
 //! ```
 //!
-//! You can also create a 'kmain' function by using the `#[entry]` attribute on
-//! a normal Rust function. The function will be renamed in such a way that the
-//! start-up assembly code can find it, but normal Rust code cannot. Therefore
-//! you can be assured that the function will only be called once (unless
-//! someone resorts to `unsafe` Rust to import the `kmain` symbol as an `extern
-//! "C" fn`).
+//! You can also create a `kmain` function by using the `#[entry]`
+//! attribute on an `extern "C"` Rust function. This will also type-check your
+//! function signature for correctness.
 //!
 //! ```rust
 //! use aarch32_rt::entry;
 //!
 //! #[entry]
-//! fn my_main() -> ! {
+//! extern "C" fn my_main() -> ! {
 //!     loop { }
 //! }
 //! ```
@@ -175,15 +172,15 @@
 //! }
 //! ```
 //!
-//! You can create a `_undefined_handler` function by using the
-//! `#[exception(Undefined)]` attribute on a Rust function with the appropriate
-//! arguments and return type.
+//! You can also create a `_undefined_handler` function by using the
+//! `#[exception(Undefined)]` attribute on an `extern "C"` Rust function.
+//! This will also type-check your function signature for correctness.
 //!
 //! ```rust
 //! use aarch32_rt::exception;
 //!
 //! #[exception(Undefined)]
-//! fn my_handler(addr: usize) -> ! {
+//! extern "C" fn my_handler(addr: usize) -> ! {
 //!     loop { }
 //! }
 //! ```
@@ -194,7 +191,7 @@
 //! use aarch32_rt::exception;
 //!
 //! #[exception(Undefined)]
-//! unsafe fn my_handler(addr: usize) -> usize {
+//! unsafe extern "C" fn my_handler(addr: usize) -> usize {
 //!     // do stuff here, then return the address to return to
 //!     addr + 4
 //! }
@@ -228,13 +225,14 @@
 //! ```
 //!
 //! You can also create a `_svc_handler` function by using the
-//! `#[exception(SupervisorCall)]` attribute on a normal Rust function.
+//! `#[exception(SupervisorCall)]` attribute on an `extern "C"` Rust function.
+//! This will also type-check your function signature for correctness.
 //!
 //! ```rust
 //! use aarch32_rt::exception;
 //!
 //! #[exception(SupervisorCall)]
-//! fn svc_handler(arg: u32, frame: &aarch32_rt::Frame) -> u32 {
+//! extern "C" fn svc_handler(arg: u32, frame: &aarch32_rt::Frame) -> u32 {
 //!     // do stuff here
 //!     todo!()
 //! }
@@ -267,14 +265,15 @@
 //! }
 //! ```
 //!
-//! You can also create a `_hvc_handler` function by using the
-//! `#[exception(HypervisorCall)]` attribute on a normal Rust function.
+//! You can also create an `_hvc_handler` function by using the
+//! `#[exception(HypervisorCall)]` attribute on an `extern "C"` Rust function.
+//! This will also type-check your function signature for correctness.
 //!
 //! ```rust
 //! use aarch32_rt::exception;
 //!
 //! #[exception(HypervisorCall)]
-//! fn my_hvc_handler(hsr: u32, frame: &aarch32_rt::Frame) -> u32 {
+//! extern "C" fn my_hvc_handler(hsr: u32, frame: &aarch32_rt::Frame) -> u32 {
 //!     // do stuff here
 //!     todo!()
 //! }
@@ -319,15 +318,15 @@
 //! }
 //! ```
 //!
-//! You can create a `_prefetch_abort_handler` function by using the
-//! `#[exception(PrefetchAbort)]` macro on a Rust function with the appropriate
-//! arguments and return type.
-//!
+//! You can also create a `_prefetch_abort_handler` function by using the
+//! `#[exception(PrefetchAbort)]` attribute on an `extern "C"` Rust function.
+//! This will also type-check your function signature for correctness.
+//! 
 //! ```rust
 //! use aarch32_rt::exception;
 //!
 //! #[exception(PrefetchAbort)]
-//! fn my_handler(addr: usize) -> ! {
+//! extern "C" fn my_handler(addr: usize) -> ! {
 //!     loop { }
 //! }
 //! ```
@@ -338,7 +337,7 @@
 //! use aarch32_rt::exception;
 //!
 //! #[exception(PrefetchAbort)]
-//! unsafe fn my_handler(addr: usize) -> usize {
+//! unsafe extern "C" fn my_handler(addr: usize) -> usize {
 //!     // do stuff, then go back to the instruction after the one that failed
 //!     addr + 4
 //! }
@@ -377,15 +376,15 @@
 //! }
 //! ```
 //!
-//! You can create a `_data_abort_handler` function by using the
-//! `#[exception(DataAbort)]` macro on a Rust function with the appropriate
-//! arguments and return type.
+//! You can also create a `_data_abort_handler` function by using the
+//! `#[exception(DataAbort)]` attribute on an `extern "C"` Rust function. This
+//! will also type-check your function signature for correctness.
 //!
 //! ```rust
 //! use aarch32_rt::exception;
 //!
 //! #[exception(DataAbort)]
-//! fn my_handler(addr: usize) -> ! {
+//! extern "C" fn my_handler(addr: usize) -> ! {
 //!     loop { }
 //! }
 //! ```
@@ -396,7 +395,7 @@
 //! use aarch32_rt::exception;
 //!
 //! #[exception(DataAbort)]
-//! unsafe fn my_handler(addr: usize) -> usize {
+//! unsafe extern "C" fn my_handler(addr: usize) -> usize {
 //!     // do stuff, then go back to the instruction after the one that failed
 //!     addr + 4
 //! }
@@ -437,14 +436,15 @@
 //! }
 //! ```
 //!
-//! You can also create a `_irq_handler` function by using the `#[irq]`
-//! attribute on a normal Rust function.
+//! You can also create an `_irq_handler` function by using the `#[irq]`
+//! attribute on an `extern "C"` Rust function. This will also type-check your
+//! function signature for correctness.
 //!
 //! ```rust
 //! use aarch32_rt::irq;
 //!
 //! #[irq]
-//! fn my_irq_handler() {
+//! extern "C" fn my_irq_handler() {
 //!     // 1. Talk to interrupt controller
 //!     // 2. Handle interrupt
 //!     // 3. Clear interrupt
@@ -573,8 +573,8 @@
 //!   stacks
 //! * `_asm_core_start` - sets up stacks, enables FPU (if required), and jumps
 //!   to `kmain` or `kmain_secondary`. Takes the Core ID in `r0`.
-//! * `_asm_stack_setup_preallocated` - initialises UND, SVC, ABT, IRQ, FIQ and SYS
-//!   stacks from the `.stacks` section defined in link.x, based on
+//! * `_asm_stack_setup_preallocated` - initialises UND, SVC, ABT, IRQ, FIQ and
+//!   SYS stacks from the `.stacks` section defined in link.x, based on
 //!   `_xxx_stack_size` values. Takes the Core ID in `r0`.
 //! * `_xxx_stack_high_end` and `_xxx_stack_low_end` where the former is the top
 //!   and the latter the bottom of the stack for each mode (`und`, `svc`, `abt`,
