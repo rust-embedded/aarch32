@@ -631,6 +631,10 @@ mod arch_v4;
 #[cfg(target_arch = "arm")]
 use aarch32_cpu::register::{cpsr::ProcessorMode, Cpsr};
 
+// Stop cargo complaining that the dependency is unused - it might be used, depending on your
+// specific cfg flags.
+use aarch32_cpu as _;
+
 // *****************************************************************************
 // Types
 // *****************************************************************************
