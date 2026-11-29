@@ -222,45 +222,94 @@ fn handle_vector(args: TokenStream, input: TokenStream, kind: VectorKind) -> Tok
                 .into();
             }
             match exception_name.to_string().as_str() {
+                "Undefined" if returns_never => (
+                    Exception::Undefined,
+                    quote!(extern "C" fn(::core::primitive::usize) -> !),
+                ),
                 "Undefined" => {
-                    if returns_never {
-                        (Exception::Undefined, quote!(extern "C" fn(usize) -> !))
-                    } else {
-                        (
-                            Exception::Undefined,
-                            quote!(unsafe extern "C" fn(usize) -> usize),
+                    if f.sig.unsafety.is_none() {
+                        return parse::Error::new(
+                            Span::call_site(),
+                            "Undefined handlers that return a modified PC must be unsafe",
                         )
+                        .to_compile_error()
+                        .into();
                     }
+                    (
+                        Exception::Undefined,
+                        quote!(
+                            unsafe extern "C" fn(
+                                ::core::primitive::usize,
+                            )
+                                -> ::core::primitive::usize
+                        ),
+                    )
                 }
+                "PrefetchAbort" if returns_never => (
+                    Exception::PrefetchAbort,
+                    quote!(extern "C" fn(::core::primitive::usize) -> !),
+                ),
+                "PrefetchAbort" => {
+                    if f.sig.unsafety.is_none() {
+                        return parse::Error::new(
+                            Span::call_site(),
+                            "PrefetchAbort handlers that return a modified PC must be unsafe",
+                        )
+                        .to_compile_error()
+                        .into();
+                    }
+                    (
+                        Exception::PrefetchAbort,
+                        quote!(
+                            unsafe extern "C" fn(
+                                ::core::primitive::usize,
+                            )
+                                -> ::core::primitive::usize
+                        ),
+                    )
+                }
+                "DataAbort" if returns_never => (
+                    Exception::DataAbort,
+                    quote!(extern "C" fn(::core::primitive::usize) -> !),
+                ),
+                "DataAbort" => {
+                    if f.sig.unsafety.is_none() {
+                        return parse::Error::new(
+                            Span::call_site(),
+                            "DataAbort handlers that return a modified PC must be unsafe",
+                        )
+                        .to_compile_error()
+                        .into();
+                    }
+                    (
+                        Exception::DataAbort,
+                        quote!(
+                            unsafe extern "C" fn(
+                                ::core::primitive::usize,
+                            )
+                                -> ::core::primitive::usize
+                        ),
+                    )
+                }
+                "Irq" => (Exception::Irq, quote!(extern "C" fn())),
                 "SupervisorCall" => (
                     Exception::SupervisorCall,
-                    quote!(extern "C" fn(u32, &::aarch32_rt::Frame) -> u32),
+                    quote!(
+                        extern "C" fn(
+                            ::core::primitive::u32,
+                            &::aarch32_rt::Frame,
+                        ) -> ::core::primitive::u32
+                    ),
                 ),
                 "HypervisorCall" => (
                     Exception::HypervisorCall,
-                    quote!(extern "C" fn(u32, &::aarch32_rt::Frame) -> u32),
+                    quote!(
+                        extern "C" fn(
+                            ::core::primitive::u32,
+                            &::aarch32_rt::Frame,
+                        ) -> ::core::primitive::u32
+                    ),
                 ),
-                "PrefetchAbort" => {
-                    if returns_never {
-                        (Exception::PrefetchAbort, quote!(extern "C" fn(usize) -> !))
-                    } else {
-                        (
-                            Exception::PrefetchAbort,
-                            quote!(unsafe extern "C" fn(usize) -> usize),
-                        )
-                    }
-                }
-                "DataAbort" => {
-                    if returns_never {
-                        (Exception::DataAbort, quote!(extern "C" fn(usize) -> !))
-                    } else {
-                        (
-                            Exception::DataAbort,
-                            quote!(unsafe extern "C" fn(usize) -> usize),
-                        )
-                    }
-                }
-                "Irq" => (Exception::Irq, quote!(extern "C" fn())),
                 _ => {
                     return parse::Error::new(
                         exception_name.span().into(),

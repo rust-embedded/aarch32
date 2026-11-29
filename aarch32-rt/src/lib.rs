@@ -321,7 +321,7 @@
 //! You can also create a `_prefetch_abort_handler` function by using the
 //! `#[exception(PrefetchAbort)]` attribute on an `extern "C"` Rust function.
 //! This will also type-check your function signature for correctness.
-//! 
+//!
 //! ```rust
 //! use aarch32_rt::exception;
 //!
