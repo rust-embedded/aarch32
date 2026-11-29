@@ -20,7 +20,7 @@ const SGI_INTID_HI: IntId = IntId::sgi(4);
 ///
 /// It is called by the start-up code in `aarch32-rt`.
 #[entry]
-fn main() -> ! {
+extern "C" fn main() -> ! {
     let mut board = mps3_an536::Board::new().unwrap();
 
     // Only interrupts with a higher priority (numerically lower) will be signalled.
@@ -88,7 +88,7 @@ fn main() -> ! {
 // The `link_section` is just to check the macro can cope with it
 #[irq]
 #[unsafe(link_section = ".text.some_other_section")]
-fn irq_handler() {
+extern "C" fn irq_handler() {
     println!("> IRQ");
     while let Some(int_id) = GicCpuInterface::get_and_acknowledge_interrupt(InterruptGroup::Group1)
     {

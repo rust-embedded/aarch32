@@ -19,7 +19,7 @@ static COUNTER: AtomicU32 = AtomicU32::new(0);
 ///
 /// It is called by the start-up.
 #[entry]
-fn main() -> ! {
+extern "C" fn main() -> ! {
     versatileab::init();
     println!("Hello, this is a prefetch abort exception example");
 
@@ -46,12 +46,12 @@ extern "C" fn bkpt_from_a32() {
 }
 
 #[exception(Undefined)]
-fn undefined_handler(addr: usize) -> ! {
+extern "C" fn undefined_handler(addr: usize) -> ! {
     panic!("unexpected undefined exception @ {addr:08x}");
 }
 
 #[exception(PrefetchAbort)]
-unsafe fn prefetch_abort_handler(addr: usize) -> usize {
+unsafe extern "C" fn prefetch_abort_handler(addr: usize) -> usize {
     println!("prefetch abort occurred");
 
     #[cfg(not(arm_architecture = "v4t"))]
@@ -97,6 +97,6 @@ unsafe fn prefetch_abort_handler(addr: usize) -> usize {
 }
 
 #[exception(DataAbort)]
-fn data_abort_handler(addr: usize) -> ! {
+extern "C" fn data_abort_handler(addr: usize) -> ! {
     panic!("unexpected data abort exception @ {addr:08x}");
 }

@@ -20,7 +20,7 @@ const TEST_INTERRUPT1: InterruptId = InterruptId::new(1);
 ///
 /// It is called by the start-up.
 #[entry]
-fn my_main() -> ! {
+extern "C" fn main() -> ! {
     versatileab::init();
     aarch32_cpu::asm::fiq_enable();
 

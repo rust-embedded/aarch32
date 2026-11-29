@@ -20,7 +20,7 @@ const SGI_INTID_HI: IntId = IntId::sgi(4);
 ///
 /// It is called by the start-up code in `aarch32-rt`.
 #[entry]
-fn main() -> ! {
+extern "C" fn main() -> ! {
     let mut board = mps3_an536::Board::new().unwrap();
 
     // Configure two Software Generated Interrupts for Core 0
@@ -117,7 +117,7 @@ fn handle_sgi_hi(int_id: IntId) {
 /// Talks to the GICv3 to find out which interrupts are pending and calls
 /// [`handle_interrupt_with_id`] for each of them, with interrupts re-enabled.
 #[irq]
-fn irq_handler() {
+extern "C" fn irq_handler() {
     println!("> IRQ");
     while let Some(next_int_id) =
         GicCpuInterface::get_and_acknowledge_interrupt(InterruptGroup::Group1)

@@ -53,7 +53,7 @@ static MEM_ATTRS: [MemAttr; 8] = [
 ///
 /// It is called by the start-up code in `aarch32-rt`.
 #[entry]
-fn main() -> ! {
+extern "C" fn main() -> ! {
     let mut mpu = unsafe { El1Mpu::new() };
     mps3_an536::MPU_ENABLED.store(true, core::sync::atomic::Ordering::Relaxed);
 

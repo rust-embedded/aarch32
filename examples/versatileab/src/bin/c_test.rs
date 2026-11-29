@@ -11,7 +11,7 @@ use versatileab as _;
 ///
 /// It is called by the start-up.
 #[entry]
-fn my_main() -> ! {
+extern "C" fn main() -> ! {
     versatileab::init();
     println!("c_code_char_check(p) -> {}", unsafe {
         c_code::c_code_char_check(1)
