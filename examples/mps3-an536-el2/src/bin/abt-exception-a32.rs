@@ -16,7 +16,7 @@ static COUNTER: AtomicU32 = AtomicU32::new(0);
 ///
 /// It is called by the start-up.
 #[entry]
-fn main() -> ! {
+extern "C" fn main() -> ! {
     // Enable alignment check for Armv7-R. Was not required
     // on Cortex-A for some reason, even though the bit was not set.
     enable_alignment_check();
@@ -58,17 +58,17 @@ fn disable_alignment_check() {
 }
 
 #[exception(Undefined)]
-fn undefined_handler(_addr: usize) -> ! {
+extern "C" fn undefined_handler(_addr: usize) -> ! {
     panic!("unexpected undefined exception");
 }
 
 #[exception(PrefetchAbort)]
-fn prefetch_abort_handler(_addr: usize) -> ! {
+extern "C" fn prefetch_abort_handler(_addr: usize) -> ! {
     panic!("unexpected prefetch abort");
 }
 
 #[exception(DataAbort)]
-unsafe fn data_abort_handler(addr: usize) -> usize {
+unsafe extern "C" fn data_abort_handler(addr: usize) -> usize {
     let hsr = aarch32_cpu::register::Hsr::read();
     disable_alignment_check();
     println!("data abort occurred {:?} {:x?}", hsr, hsr.get_iss());

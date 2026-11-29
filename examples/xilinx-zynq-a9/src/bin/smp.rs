@@ -36,7 +36,7 @@ const CS_MUTEX_LOOPS: u32 = 1000;
 ///
 /// It is called by the start-up code in `aarch32-rt` on Core 0.
 #[entry]
-fn main() -> ! {
+extern "C" fn main() -> ! {
     xilinx_zynq_a9::init();
 
     println!(

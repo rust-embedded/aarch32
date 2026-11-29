@@ -12,7 +12,7 @@ use semihosting::println;
 ///
 /// It is called by the start-up code in `aarch32-rt`.
 #[entry]
-fn main() -> ! {
+extern "C" fn main() -> ! {
     let mut board = mps3_an536::Board::new().unwrap();
 
     let cntfrq = aarch32_cpu::register::Cntfrq::read().0;

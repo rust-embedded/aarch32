@@ -21,7 +21,7 @@ static TICK_COUNT: AtomicU32 = AtomicU32::new(0);
 ///
 /// It is called by the start-up code at the bottom of this file.
 #[entry]
-fn main() -> ! {
+extern "C" fn main() -> ! {
     let mut board = mps3_an536_el2::Board::new().unwrap();
 
     println!("{:?}", aarch32_cpu::register::Hcr::read());
@@ -69,7 +69,7 @@ fn main() -> ! {
 }
 
 #[irq]
-fn irq_handler() {
+extern "C" fn irq_handler() {
     println!("> IRQ");
     while let Some(int_id) = GicCpuInterface::get_and_acknowledge_interrupt(InterruptGroup::Group1)
     {
@@ -99,7 +99,7 @@ fn handle_timer_irq() {
 
 /// This is our HVC exception handler
 #[exception(HypervisorCall)]
-fn hvc_handler(hsr: u32, frame: &aarch32_rt::Frame) -> u32 {
+extern "C" fn hvc_handler(hsr: u32, frame: &aarch32_rt::Frame) -> u32 {
     let hsr = aarch32_cpu::register::Hsr::new_with_raw_value(hsr);
     println!(
         "In hvc_handler, with {:08x?}, {:x?}, {:08x?}",

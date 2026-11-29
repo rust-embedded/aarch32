@@ -32,7 +32,7 @@ const SGI_INTID: IntId = IntId::sgi(3);
 ///
 /// It is called by the start-up code in `aarch32-rt`.
 #[entry]
-fn main() -> ! {
+extern "C" fn main() -> ! {
     println!(
         "I am core 0 - {:08x?}",
         aarch32_cpu::register::Mpidr::read()
@@ -134,7 +134,7 @@ pub extern "C" fn kmain_secondary() {
 /// Talks to the GICv3 to find out which interrupts are pending,
 /// handles the interrupt, and then tells the GICv3 it has been handled.
 #[aarch32_rt::irq]
-fn irq_handler() {
+extern "C" fn irq_handler() {
     let id = aarch32_cpu::register::Mpidr::read();
     while let Some(next_int_id) =
         GicCpuInterface::get_and_acknowledge_interrupt(InterruptGroup::Group1)

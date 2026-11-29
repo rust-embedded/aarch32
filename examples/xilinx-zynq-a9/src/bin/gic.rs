@@ -47,7 +47,7 @@ const GROUP: InterruptGroup = InterruptGroup::Group0;
 ///
 /// It is called by the start-up code in `aarch32-rt`.
 #[entry]
-fn main() -> ! {
+extern "C" fn main() -> ! {
     xilinx_zynq_a9::init();
 
     println!("I am core {:08x?}", aarch32_cpu::register::Mpidr::read());
@@ -108,7 +108,7 @@ fn main() -> ! {
 /// Talks to the GIC to find out which interrupt is pending, handles it, and
 /// then tells the GIC it has been handled.
 #[aarch32_rt::irq]
-fn irq_handler() {
+extern "C" fn irq_handler() {
     critical_section::with(|cs| {
         let mut gic = GLOBAL_GIC.borrow_ref_mut(cs);
         let gic = gic.as_mut().unwrap();

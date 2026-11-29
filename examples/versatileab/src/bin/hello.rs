@@ -11,7 +11,7 @@ use versatileab as _;
 ///
 /// It is called by the start-up.
 #[entry]
-fn my_main() -> ! {
+extern "C" fn main() -> ! {
     versatileab::init();
     let x = 1.0f64;
     let y = x * 2.0;

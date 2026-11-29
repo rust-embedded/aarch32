@@ -11,7 +11,7 @@ use semihosting::println;
 ///
 /// It is called by the start-up code in `aarch32-rt`.
 #[entry]
-fn main() -> ! {
+extern "C" fn main() -> ! {
     chip_info();
     mpu_pmsa_v8();
     test_changing_sctlr();

@@ -11,7 +11,7 @@ use versatileab as _;
 ///
 /// It is called by the start-up.
 #[entry]
-fn main() -> ! {
+extern "C" fn main() -> ! {
     versatileab::init();
     chip_info();
     test_changing_sctlr();

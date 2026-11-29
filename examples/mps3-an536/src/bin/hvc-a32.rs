@@ -11,7 +11,7 @@ use semihosting::println;
 ///
 /// It is called by the start-up.
 #[entry]
-fn main() -> ! {
+extern "C" fn main() -> ! {
     let x = 1;
     let y = x + 1;
     let z = (y as f64) * 1.5;
@@ -24,7 +24,7 @@ fn main() -> ! {
 
 /// This is our HVC exception handler
 #[exception(HypervisorCall)]
-fn hvc_handler(hsr: u32, frame: &aarch32_rt::Frame) -> u32 {
+extern "C" fn hvc_handler(hsr: u32, frame: &aarch32_rt::Frame) -> u32 {
     let hsr = aarch32_cpu::register::Hsr::new_with_raw_value(hsr);
     println!("In hvc_handler, with {:08x?}, {:08x?}", hsr, frame);
     0x12345678
