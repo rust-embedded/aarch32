@@ -19,7 +19,7 @@ use versatileab as _;
 ///
 /// It is called by the start-up.
 #[entry]
-fn main() -> ! {
+extern "C" fn main() -> ! {
     let x = 1;
     let y = x + 1;
     let z = (y as f64) * 1.5;
@@ -79,7 +79,7 @@ fn main() -> ! {
 /// top of the file. The arguments are designed to be easy to see in a debugger
 /// and the output is designed to be easy to check.
 #[exception(SupervisorCall)]
-fn svc_handler(arg: u32, frame: &aarch32_rt::Frame) -> u32 {
+extern "C" fn svc_handler(arg: u32, frame: &aarch32_rt::Frame) -> u32 {
     // println!("Frame: {:08x?}", frame);
     if arg & 0xF8 != 0xF0 {
         return 0xDEAD_C0DE;

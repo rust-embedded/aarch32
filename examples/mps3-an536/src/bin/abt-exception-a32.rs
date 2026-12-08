@@ -17,7 +17,7 @@ static COUNTER: AtomicU32 = AtomicU32::new(0);
 ///
 /// It is called by the start-up.
 #[entry]
-fn main() -> ! {
+extern "C" fn main() -> ! {
     // Enable alignment check for Armv7-R. Was not required
     // on Cortex-A for some reason, even though the bit was not set.
     enable_alignment_check();
@@ -60,17 +60,17 @@ fn disable_alignment_check() {
 }
 
 #[exception(Undefined)]
-fn undefined_handler(_addr: usize) -> ! {
+extern "C" fn undefined_handler(_addr: usize) -> ! {
     panic!("unexpected undefined exception");
 }
 
 #[exception(PrefetchAbort)]
-fn prefetch_abort_handler(_addr: usize) -> ! {
+extern "C" fn prefetch_abort_handler(_addr: usize) -> ! {
     panic!("unexpected prefetch abort");
 }
 
 #[exception(DataAbort)]
-unsafe fn data_abort_handler(addr: usize) -> usize {
+unsafe extern "C" fn data_abort_handler(addr: usize) -> usize {
     println!("data abort occurred");
     // If this is not disabled, reading DFAR will trigger an alignment fault on Armv8-R, leading
     // to a loop.

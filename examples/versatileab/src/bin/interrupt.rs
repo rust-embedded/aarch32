@@ -28,7 +28,7 @@ const TEST_VECTOR2: VectorId = VectorId::new(4);
 ///
 /// It is called by the start-up.
 #[entry]
-fn my_main() -> ! {
+extern "C" fn main() -> ! {
     versatileab::init();
     // Safety: Not in a critical-section
     unsafe {
@@ -99,7 +99,7 @@ fn catchall_handler() {
 /// The `link_section` is just to check the macro can cope with it
 #[exception(Irq)]
 #[unsafe(link_section = ".text.some_other_section")]
-unsafe fn interrupt_handler() {
+extern "C" fn interrupt_handler() {
     println!("> interrupt_handler()");
     PL190.irq_process();
     println!("< interrupt_handler()");

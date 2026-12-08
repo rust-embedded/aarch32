@@ -14,7 +14,7 @@ static COUNTER: AtomicU32 = AtomicU32::new(0);
 ///
 /// It is called by the start-up.
 #[entry]
-fn main() -> ! {
+extern "C" fn main() -> ! {
     println!("Hello, this is a undef exception example");
 
     // trigger an Undefined exception, from T32 (Thumb) mode
@@ -37,12 +37,12 @@ extern "C" fn udf_from_t32() {
 }
 
 #[exception(PrefetchAbort)]
-fn prefetch_abort_handler(_addr: usize) -> ! {
+extern "C" fn prefetch_abort_handler(_addr: usize) -> ! {
     panic!("unexpected undefined exception");
 }
 
 #[exception(Undefined)]
-unsafe fn undefined_handler(addr: usize) -> usize {
+unsafe extern "C" fn undefined_handler(addr: usize) -> usize {
     let hsr = aarch32_cpu::register::Hsr::read();
     println!(
         "undefined abort occurred {:08x?}, {:x?}",
@@ -83,6 +83,6 @@ unsafe fn undefined_handler(addr: usize) -> usize {
 }
 
 #[exception(DataAbort)]
-fn data_abort_handler(_addr: usize) -> ! {
+extern "C" fn data_abort_handler(_addr: usize) -> ! {
     panic!("unexpected data abort exception");
 }

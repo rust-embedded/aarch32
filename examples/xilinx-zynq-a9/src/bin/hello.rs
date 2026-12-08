@@ -11,7 +11,7 @@ use xilinx_zynq_a9 as _;
 ///
 /// It is called by the start-up.
 #[entry]
-fn my_main() -> ! {
+extern "C" fn main() -> ! {
     xilinx_zynq_a9::init();
     let x = 1.0f64;
     let y = x * 2.0;

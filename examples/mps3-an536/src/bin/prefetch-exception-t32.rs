@@ -16,7 +16,7 @@ static COUNTER: AtomicU32 = AtomicU32::new(0);
 ///
 /// It is called by the start-up.
 #[entry]
-fn main() -> ! {
+extern "C" fn main() -> ! {
     println!("Hello, this is a prefetch abort exception example");
 
     // A BKPT instruction triggers a Prefetch Abort except when Halting debug-mode is enabled.
@@ -42,12 +42,12 @@ extern "C" fn bkpt_from_t32() {
 }
 
 #[exception(Undefined)]
-fn undefined_handler(_addr: usize) -> ! {
+extern "C" fn undefined_handler(_addr: usize) -> ! {
     panic!("unexpected undefined exception");
 }
 
 #[exception(PrefetchAbort)]
-unsafe fn prefetch_abort_handler(addr: usize) -> usize {
+unsafe extern "C" fn prefetch_abort_handler(addr: usize) -> usize {
     println!("prefetch abort occurred");
     let ifsr = Ifsr::read();
     println!("IFSR (Fault Status Register): {:?}", ifsr);
@@ -87,6 +87,6 @@ unsafe fn prefetch_abort_handler(addr: usize) -> usize {
 }
 
 #[exception(DataAbort)]
-fn data_abort_handler(_addr: usize) -> ! {
+extern "C" fn data_abort_handler(_addr: usize) -> ! {
     panic!("unexpected data abort exception");
 }
